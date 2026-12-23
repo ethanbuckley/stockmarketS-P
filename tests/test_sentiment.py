@@ -80,6 +80,39 @@ def test_fetch_failure_returns_none_not_zero(monkeypatch):
     assert get_news_sentiment("ACME", RecordingModel([])) is None
 
 
+def test_fetch_failure_logs_the_real_exception(monkeypatch, caplog):
+    # Regression: the log used to say only "lookup failed", so 7 weekly runs
+    # hid the reason.
+    class DownTicker:
+        def __init__(self, symbol):
+            pass
+
+        @property
+        def news(self):
+            raise ConnectionError("endpoint removed")
+
+    monkeypatch.setattr(screener.yf, "Ticker", DownTicker)
+    assert get_news_sentiment("ACME", RecordingModel([])) is None
+    assert "ACME: ConnectionError: endpoint removed" in caplog.text
+    assert "Traceback" in caplog.text
+
+
+def test_model_failure_logs_the_real_exception(monkeypatch, caplog):
+    def broken_model(headlines):
+        raise ValueError("bad weights")
+
+    fake_ticker(monkeypatch, [{"title": "Headline"}])
+    assert get_news_sentiment("ACME", broken_model) is None
+    assert "ACME: ValueError: bad weights" in caplog.text
+
+
+def test_empty_news_list_is_logged(monkeypatch, caplog):
+    # Regression: an empty list left no trace in the log for the first 5 blank weeks.
+    fake_ticker(monkeypatch, [])
+    assert get_news_sentiment("ACME", RecordingModel([])) is None
+    assert "no news items for ACME" in caplog.text
+
+
 def test_signed_mean_of_positive_and_negative(monkeypatch):
     fake_ticker(monkeypatch, [{"title": "Good"}, {"title": "Bad"}])
     model = RecordingModel([{"label": "positive", "score": 0.8}, {"label": "negative", "score": 0.4}])

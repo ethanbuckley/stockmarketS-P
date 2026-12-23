@@ -12,10 +12,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-PIPELINE_MODULES = ["screener.py", "evaluate.py", "generate_signals.py", "config.py"]
+PIPELINE_MODULES = ["screener.py", "evaluate.py", "generate_signals.py", "check_sentiment.py", "config.py"]
 # import name -> distribution name where they differ
 DIST_NAME = {"sklearn": "scikit-learn", "yaml": "pyyaml"}
-LOCAL_MODULES = {"screener", "evaluate", "generate_signals", "config"}
+LOCAL_MODULES = {"screener", "evaluate", "generate_signals", "check_sentiment", "config"}
 
 
 def pinned(lock: Path) -> set[str]:

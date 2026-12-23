@@ -244,6 +244,20 @@ def test_run_pipeline_output_schema(stubbed_market):
     assert len(prices) == min(screener.PRICE_HISTORY_DAYS, N_DAYS)
 
 
+@pytest.mark.parametrize(
+    ("scores", "expect_error"),
+    [({}, True), ({"AAA": 0.0}, False)],  # 0.0 is neutral news, so the stage worked
+)
+def test_run_pipeline_reports_when_nothing_was_scored(stubbed_market, monkeypatch, caplog, scores, expect_error):
+    pytest.importorskip("xgboost")
+    monkeypatch.setattr(screener, "load_sentiment_model", lambda: None)
+    monkeypatch.setattr(screener, "get_news_sentiment", lambda ticker, model: scores.get(ticker))
+    leaderboard, _ = screener.run_pipeline()
+
+    assert leaderboard["Sentiment_Score"].notna().sum() == len(scores)
+    assert ("No candidate got a sentiment score" in caplog.text) is expect_error
+
+
 def test_score_and_rank_labels_both_pools():
     pytest.importorskip("xgboost")
 

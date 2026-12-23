@@ -26,6 +26,7 @@ import os
 
 import pandas as pd
 
+import check_sentiment
 from config import CANDIDATE_PRICES_PATH, DATA_DIR, SIGNAL_HISTORY_PATH, SIGNALS_PATH
 from screener import parse_args, print_results, quiet_third_party_warnings, run_pipeline
 
@@ -57,6 +58,9 @@ def main() -> None:
     output = run_pipeline(tickers_limit=args.tickers_limit, skip_sentiment=args.skip_sentiment)
     print_results(output.leaderboard)
     save_signals(output.leaderboard, output.candidate_prices)
+    if not args.skip_sentiment:
+        # Report only. A non-zero exit here would stop the workflow's commit step.
+        check_sentiment.main(SIGNALS_PATH)
 
 
 if __name__ == "__main__":
