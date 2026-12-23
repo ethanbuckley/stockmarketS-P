@@ -658,6 +658,9 @@ def get_news_sentiment(ticker: str, sentiment_model, now: pd.Timestamp | None = 
         news_items = yf.Ticker(ticker).news
 
         if not news_items:
+            # Suspicious for an S&P 500 stock: yfinance returns an empty list,
+            # not an error, for some failed requests.
+            logger.warning("Yahoo returned no news items for %s", ticker)
             return None
 
         headlines = []
@@ -686,8 +689,9 @@ def get_news_sentiment(ticker: str, sentiment_model, now: pd.Timestamp | None = 
                 signed_scores.append(0.0)
         return sum(signed_scores) / len(signed_scores)
 
-    except Exception:
-        logger.warning("News sentiment lookup failed for %s", ticker)
+    except Exception as exc:
+        # One bad ticker must not stop the run, but the reason has to be in the log.
+        logger.warning("News sentiment lookup failed for %s: %s: %s", ticker, type(exc).__name__, exc, exc_info=True)
         return None
 
 
@@ -730,6 +734,11 @@ def run_pipeline(tickers_limit: int | None = None, skip_sentiment: bool = False)
             sentiments.append(get_news_sentiment(ticker, sentiment_model))
         print()
         focus_list["Sentiment_Score"] = [s if s is not None else np.nan for s in sentiments]
+
+        n_scored = int(focus_list["Sentiment_Score"].notna().sum())
+        print(f"Sentiment scored for {n_scored} of {len(focus_list)} candidates.")
+        if n_scored == 0:
+            logger.error("No candidate got a sentiment score: the news stage is broken, not neutral.")
 
     focus_list["Confidence"] = (focus_list["Probability"] * 100).round(2)
 

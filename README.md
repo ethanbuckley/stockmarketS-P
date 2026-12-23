@@ -58,11 +58,13 @@ One model is trained across all tickers rather than one per stock, so the classi
 
 ### Stage 2: FinBERT sentiment analysis
 
-The top 15 (long pool) and bottom 5 (short pool) candidates by XGBoost confidence are passed to **FinBERT** ([ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert)), a BERT model fine-tuned on financial news, analyst reports, and earnings call transcripts. Headlines published within the last 7 days are fetched for each candidate and scored; positive, negative and neutral labels map to +score, −score and 0, and the final sentiment is the mean over up to 10 headlines. A blank sentiment score means no recent news was available, which is deliberately distinct from a neutral score of 0.
+The top 15 (long pool) and bottom 5 (short pool) candidates by XGBoost confidence are passed to **FinBERT** ([ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert)), a BERT model fine-tuned on financial news, analyst reports, and earnings call transcripts. Headlines published within the last 7 days are fetched for each candidate and scored; positive, negative and neutral labels map to +score, −score and 0, and the final sentiment is the mean over up to 10 headlines. A blank sentiment score means no recent news was found or the lookup failed, which is deliberately distinct from a neutral score of 0.
 
 Signals are rank-based. A long candidate is a stock in the long pool with positive sentiment; a short candidate is one in the short pool with negative sentiment. There is no absolute confidence cut-off: the label is positive for only about a quarter to a third of stock-days, so a well-calibrated probability near 50% is already roughly twice the base rate, and a 55% cut-off (an earlier version of this project) was effectively never reached.
 
 **The sentiment filter is not validated.** There is no free archive of past headlines, so nothing here measures whether "long pool and positive news" beats "long pool" alone. To make that measurable, every run appends its leaderboard to `data/signal_history.csv`; once enough weekly runs have resolved (each needs 5 trading days), the filter can be scored against the outcomes. Until then, treat sentiment as context, not as a tested signal.
+
+**There is a 12-week gap in that history.** The runs priced from 2 October to 18 December 2026 have no sentiment scores (240 rows). Yahoo removed the endpoint that the pinned yfinance version used for headlines, and the run carried on without them. The October runs logged no error, so for those weeks this cause is inferred. The blanks stay blank, because headlines fetched later are not what the filter would have seen. Those weeks still count for the ranking but cannot be used to test the filter. The scored weeks so far are 11, 18 and 25 September 2026.
 
 ### Monte Carlo portfolio risk
 
@@ -177,6 +179,7 @@ stockmarketS-P/
 ├── config.py               # Shared settings and paths (dependency-free)
 ├── screener.py             # Pipeline: data → features → labels → XGBoost → FinBERT
 ├── generate_signals.py     # Runs the pipeline; writes latest_signals.csv + candidate_prices.csv
+├── check_sentiment.py      # Reports an error when no candidate has a sentiment score
 ├── evaluate.py             # Walk-forward validation; writes the validation artefacts
 ├── app.py                  # Streamlit dashboard: reads committed CSVs/JSON only
 ├── data/
@@ -235,6 +238,8 @@ This regenerates the `data/validation_*` artefacts and `data/backtest_daily.csv`
 ### Weekly refresh (GitHub Actions)
 
 `.github/workflows/refresh-signals.yml` runs `generate_signals.py` every Friday after the US close and commits the signal files (`latest_signals.csv`, `candidate_prices.csv`, `signal_history.csv`) if they changed. It installs from `requirements-full.lock` with CPU-only PyTorch and caches the FinBERT weights, so a run takes well under the job's two-hour limit. Trigger it by hand from the Actions tab with "Run workflow".
+
+If no candidate has a sentiment score, `check_sentiment.py` puts an error message on the run page. The job itself still passes, so that the ranking is committed.
 
 Dependencies are pinned in `requirements-dev.lock` (CI) and `requirements-full.lock` (pipeline), compiled with [uv](https://github.com/astral-sh/uv) for Linux and Python 3.12; the command to regenerate each is on its first line. The `.txt` files remain the human-edited sources.
 

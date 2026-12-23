@@ -335,8 +335,8 @@ def render_screener(df: pd.DataFrame, filtered: pd.DataFrame) -> None:
 
     st.dataframe(display_df, width="stretch", height=400)
     st.caption(
-        "A blank sentiment score means no news was available for that ticker "
-        "at generation time; it does not mean neutral sentiment."
+        "A blank sentiment score means no recent news was found for that ticker "
+        "at generation time, or the lookup failed; it does not mean neutral sentiment."
     )
 
     st.divider()
